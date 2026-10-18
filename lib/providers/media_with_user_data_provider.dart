@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../domain/entities/media_item.dart';
@@ -29,6 +31,7 @@ class MediaWithUserDataProvider extends ChangeNotifier {
 
   DateTime _lastUpdateCacheTime = DateTime.fromMillisecondsSinceEpoch(0);
   bool _pendingUpdateCache = false;
+  Timer? _coalesceTimer;
 
   List<MediaLibraryInfo> get libraries => _mediaLibraryProvider.state.libraries;
   List<MediaItem> get continueWatching => _cachedContinueWatching;
@@ -80,7 +83,9 @@ class MediaWithUserDataProvider extends ChangeNotifier {
     }
     if (_pendingUpdateCache) return;
     _pendingUpdateCache = true;
-    Future<void>.delayed(_updateCoalesceWindow - elapsed, () {
+    _coalesceTimer?.cancel();
+    _coalesceTimer = Timer(_updateCoalesceWindow - elapsed, () {
+      _coalesceTimer = null;
       _pendingUpdateCache = false;
       _doUpdateCache();
     });
@@ -266,6 +271,7 @@ class MediaWithUserDataProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _coalesceTimer?.cancel();
     _detachListeners();
     super.dispose();
   }

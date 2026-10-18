@@ -78,6 +78,13 @@ dependency_overrides:
   media_kit_libs_android_video:
     path: third_party/media_kit_libs_android_video
 
+# sqlite3 的 native-assets hook 默认从 GitHub 下载预编译库，国内网络易失败。
+# 改用系统自带 SQLite（Linux/macOS 均内置）；Windows 桌面端若需本地库需另行处理。
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 

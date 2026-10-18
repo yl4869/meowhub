@@ -1,30 +1,38 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:meowhub/core/persistence/file_source_store.dart';
+import 'package:meowhub/core/services/capability_prober.dart';
+import 'package:meowhub/core/services/security_service.dart';
+import 'package:meowhub/core/session/session_expired_notifier.dart';
+import 'package:meowhub/data/datasources/local_media_database.dart';
+import 'package:meowhub/data/datasources/local_watch_history_data_source.dart';
+import 'package:meowhub/data/repositories/media_service_manager_impl.dart';
 import 'package:meowhub/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('无配置启动：完整装配并渲染首页空态', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final preferences = await SharedPreferences.getInstance();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpWidget(
+      MeowHubApp(
+        preferences: preferences,
+        capabilityProber: CapabilityProber(),
+        securityService: SecurityService(preferences: preferences),
+        mediaServiceManager: MediaServiceManagerImpl(preferences: preferences),
+        fileSourceStore: FileSourceStore(),
+        initialServers: const [],
+        initialSelectedServerId: null,
+        sessionExpiredNotifier: SessionExpiredNotifier(),
+        localWatchHistoryDataSource: InMemoryLocalWatchHistoryDataSource(),
+        localMediaDatabase: LocalMediaDatabase(),
+      ),
+    );
+    // 首页加载为异步流程，避免使用 pumpAndSettle（骨架屏动画可能永不静止）。
     await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('未添加文件源'), findsWidgets);
   });
 }
