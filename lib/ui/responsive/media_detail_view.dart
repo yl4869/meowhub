@@ -89,8 +89,22 @@ class _MediaDetailViewState extends State<MediaDetailView> {
           bool openTrackSelector = false,
         }) {
           final detailProvider = context.read<MediaDetailProvider>();
-          final targetIndex = episodeIndex.clamp(0, playableItems.length - 1);
-          final selectedItem = playableItems[targetIndex];
+          final providerEpisodes = detailProvider.episodes;
+
+          MediaItem? selectedItem;
+          var targetIndex = episodeIndex;
+          // 优先按选集 provider 的 episodes 取目标集（与子页面选集索引一一对应），
+          // 避免换季后仍按旧的 playableItems 取错集。
+          if (episodeIndex >= 0 && episodeIndex < providerEpisodes.length) {
+            selectedItem = providerEpisodes[episodeIndex];
+          } else if (playableItems.isNotEmpty) {
+            targetIndex = episodeIndex.clamp(0, playableItems.length - 1);
+            selectedItem = playableItems[targetIndex];
+          }
+          if (selectedItem == null) {
+            return;
+          }
+
           final latestProgress =
               userDataProvider.playbackProgressForItem(selectedItem) ??
               selectedItem.playbackProgress;

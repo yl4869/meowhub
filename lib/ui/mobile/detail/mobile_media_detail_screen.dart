@@ -151,17 +151,23 @@ class _MobileMediaDetailScreenState extends State<MobileMediaDetailScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    final selectedEpisode = detailProvider.selectedIndex.clamp(
-      0,
-      episodes.length - 1,
-    );
-    _scheduleCenterSelectedEpisode(
-      seriesKey: detailProvider.loadedSeriesKey ?? widget.mediaItem.mediaKey,
-      selectedIndex: selectedEpisode,
-      episodes: episodes,
-      screenWidth: MediaQuery.sizeOf(context).width,
-      episodesLength: episodes.length,
-    );
+    if (detailProvider.episodesError != null) {
+      return _buildErrorState(context, detailProvider);
+    }
+
+    final selectedEpisode = episodes.isEmpty
+        ? 0
+        : detailProvider.selectedIndex.clamp(0, episodes.length - 1);
+
+    if (episodes.isNotEmpty) {
+      _scheduleCenterSelectedEpisode(
+        seriesKey: detailProvider.loadedSeriesKey ?? widget.mediaItem.mediaKey,
+        selectedIndex: selectedEpisode,
+        episodes: episodes,
+        screenWidth: MediaQuery.sizeOf(context).width,
+        episodesLength: episodes.length,
+      );
+    }
 
     return Scaffold(
       body: CustomScrollView(
@@ -203,17 +209,16 @@ class _MobileMediaDetailScreenState extends State<MobileMediaDetailScreen> {
                         Expanded(
                           child: Builder(
                             builder: (context) {
-                              final currentPlayableItem =
-                                  episodes[selectedEpisode];
                               final hasResume =
-                                  currentPlayableItem.playbackProgress !=
-                                      null &&
-                                  currentPlayableItem
-                                          .playbackProgress!
-                                          .position >
+                                  episodes.isNotEmpty &&
+                                  (episodes[selectedEpisode]
+                                              .playbackProgress
+                                              ?.position ??
+                                          Duration.zero) >
                                       Duration.zero;
                               return FilledButton(
-                                onPressed: widget.onPlayPressed == null
+                                onPressed: widget.onPlayPressed == null ||
+                                        episodes.isEmpty
                                     ? null
                                     : () => _handlePlayPressed(selectedEpisode),
                                 style: FilledButton.styleFrom(
@@ -283,10 +288,22 @@ class _MobileMediaDetailScreenState extends State<MobileMediaDetailScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          SizedBox(
-                            key: _episodeListViewportKey,
-                            height: 50,
-                            child: ListView.separated(
+                          if (episodes.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 16,
+                              ),
+                              child: Text(
+                                '本季暂无剧集',
+                                style: TextStyle(color: Colors.white54),
+                              ),
+                            )
+                          else
+                            SizedBox(
+                              key: _episodeListViewportKey,
+                              height: 50,
+                              child: ListView.separated(
                               controller: _episodeScrollController,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 18,
@@ -370,6 +387,38 @@ class _MobileMediaDetailScreenState extends State<MobileMediaDetailScreen> {
 
   GlobalKey _episodeItemKeyFor(int index) {
     return _episodeItemKeys.putIfAbsent(index, GlobalKey.new);
+  }
+
+  Widget _buildErrorState(
+    BuildContext context,
+    MediaDetailProvider detailProvider,
+  ) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline_rounded, size: 40),
+              const SizedBox(height: 12),
+              Text(
+                detailProvider.episodesError ?? '加载失败',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  detailProvider.loadSeasons(widget.mediaItem);
+                },
+                child: const Text('重试'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _scheduleCenterSelectedEpisode({
@@ -720,6 +769,9 @@ class _MobileMediaDetailScreenState extends State<MobileMediaDetailScreen> {
       detailProvider.episodes,
       context.read<UserDataProvider>(),
     );
+    if (episodes.isEmpty) {
+      return widget.mediaItem;
+    }
     final selectedIndex = detailProvider.selectedIndex.clamp(
       0,
       episodes.length - 1,

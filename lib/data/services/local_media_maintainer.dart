@@ -197,6 +197,9 @@ class LocalMediaMaintainer implements IMediaMaintainer {
     if (result.newSeries.isNotEmpty) {
       parts.add('识别 ${result.newSeries.length} 个系列');
     }
+    if (result.failedRootPaths.isNotEmpty) {
+      parts.add('${result.failedRootPaths.length} 个目录无法访问');
+    }
     if (parts.isEmpty) {
       return '未发现变化';
     }

@@ -48,6 +48,7 @@ class MobilePlayerScreen extends StatefulWidget {
     this.subtitleStreamIndex,
     this.audioStreams = const [],
     this.onRetryWithTranscoding,
+    this.reopenToken = 0,
   });
 
   final MediaItem mediaItem;
@@ -76,6 +77,7 @@ class MobilePlayerScreen extends StatefulWidget {
   final int? subtitleStreamIndex;
   final List<PlaybackStream> audioStreams;
   final VoidCallback? onRetryWithTranscoding;
+  final int reopenToken;
 
   @override
   State<MobilePlayerScreen> createState() => _MobilePlayerScreenState();
@@ -836,6 +838,7 @@ class _MobilePlayerScreenState extends State<MobilePlayerScreen> {
             _isRetrying = false;
           });
         },
+        reopenToken: widget.reopenToken,
       ),
     );
   }
@@ -878,6 +881,27 @@ class _MobilePlayerScreenState extends State<MobilePlayerScreen> {
             const ColoredBox(color: Colors.black),
             Positioned.fill(child: _buildPlayer()),
 
+            // 基础手势层：点击切换控制条
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (_isLocked) {
+                    return;
+                  }
+                  setState(() {
+                    _controlsVisible = !_controlsVisible;
+                    if (!_controlsVisible) {
+                      _activeOptionPanel = null;
+                    }
+                  });
+                  _scheduleControlsAutoHide();
+                },
+                onDoubleTap: _handleScreenInteraction,
+              ),
+            ),
+
+            // 错误遮罩：置于手势层之后，保证遮罩按钮可点
             if (_playbackError != null)
               Positioned.fill(
                 child: PlaybackErrorOverlay(
@@ -899,26 +923,6 @@ class _MobilePlayerScreenState extends State<MobilePlayerScreen> {
                   },
                 ),
               ),
-
-            // 基础手势层：点击切换控制条
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  if (_isLocked) {
-                    return;
-                  }
-                  setState(() {
-                    _controlsVisible = !_controlsVisible;
-                    if (!_controlsVisible) {
-                      _activeOptionPanel = null;
-                    }
-                  });
-                  _scheduleControlsAutoHide();
-                },
-                onDoubleTap: _handleScreenInteraction,
-              ),
-            ),
             Positioned(
               left: 0,
               right: 0,

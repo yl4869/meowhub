@@ -34,6 +34,8 @@ class MediaDetailProvider extends ChangeNotifier {
   List<SeasonInfo> _seasons = const [];
   int _selectedSeasonIndex = 0;
   bool _isLoadingSeasons = false;
+  String? _episodesError;
+  int _seasonsRequestToken = 0;
 
   List<MediaItem> get episodes => _episodes;
   int get selectedIndex => _selectedIndex;
@@ -46,6 +48,7 @@ class MediaDetailProvider extends ChangeNotifier {
   List<SeasonInfo> get seasons => _seasons;
   int get selectedSeasonIndex => _selectedSeasonIndex;
   bool get isLoadingSeasons => _isLoadingSeasons;
+  String? get episodesError => _episodesError;
 
   MediaItem? get selectedEpisode {
     if (_episodes.isEmpty) {
@@ -85,6 +88,7 @@ class MediaDetailProvider extends ChangeNotifier {
   }
 
   Future<void> loadSeasons(MediaItem series) async {
+    final requestToken = ++_seasonsRequestToken;
     _loadedSeriesKey = null;
     _seasons = const [];
     _episodes = const [];
@@ -96,13 +100,17 @@ class MediaDetailProvider extends ChangeNotifier {
     _isLoadingPlaybackConfig = false;
     _selectedPlaybackPlan = null;
     _selectedPlaybackItemKey = null;
+    _episodesError = null;
     notifyListeners();
 
     try {
       final id = series.seriesId ?? series.dataSourceId;
-      _seasons = await _mediaRepository.getSeasons(id);
+      final seasons = await _mediaRepository.getSeasons(id);
+      if (requestToken != _seasonsRequestToken) {
+        return;
+      }
+      _seasons = seasons;
       _isLoadingSeasons = false;
-      _loadedSeriesKey = series.mediaKey;
 
       if (_seasons.isNotEmpty) {
         _selectedSeasonIndex = _resolveInitialSeasonIndex(
@@ -110,16 +118,28 @@ class MediaDetailProvider extends ChangeNotifier {
           series.parentIndexNumber,
         );
         await _loadEpisodesForCurrentSeason(
+          requestToken: requestToken,
           initialEpisodeNumber: _selectedSeasonIndex ==
                   _resolveInitialSeasonIndex(_seasons, series.parentIndexNumber)
               ? series.indexNumber
               : null,
         );
       }
+      if (requestToken == _seasonsRequestToken) {
+        _loadedSeriesKey = series.mediaKey;
+      }
     } catch (_) {
+      if (requestToken != _seasonsRequestToken) {
+        return;
+      }
       _isLoadingSeasons = false;
+      _episodesError = '加载季列表失败，请稍后重试';
+      _loadedSeriesKey = series.mediaKey;
     }
 
+    if (requestToken != _seasonsRequestToken) {
+      return;
+    }
     _isLoading = false;
     notifyListeners();
   }
@@ -127,6 +147,7 @@ class MediaDetailProvider extends ChangeNotifier {
   Future<void> selectSeason(int index) async {
     if (_seasons.isEmpty || index == _selectedSeasonIndex) return;
 
+    final requestToken = ++_seasonsRequestToken;
     _selectedSeasonIndex = index.clamp(0, _seasons.length - 1);
     _episodes = const [];
     _selectedIndex = 0;
@@ -134,16 +155,21 @@ class MediaDetailProvider extends ChangeNotifier {
     _selectedPlaybackPlan = null;
     _selectedPlaybackItemKey = null;
     _isLoading = true;
+    _episodesError = null;
     notifyListeners();
 
-    await _loadEpisodesForCurrentSeason();
+    await _loadEpisodesForCurrentSeason(requestToken: requestToken);
 
+    if (requestToken != _seasonsRequestToken) {
+      return;
+    }
     _isLoading = false;
     notifyListeners();
   }
 
   Future<void> _loadEpisodesForCurrentSeason({
     int? initialEpisodeNumber,
+    int? requestToken,
   }) async {
     if (_seasons.isEmpty) return;
 
@@ -159,6 +185,10 @@ class MediaDetailProvider extends ChangeNotifier {
         season.indexNumber,
       );
 
+      if (requestToken != null && requestToken != _seasonsRequestToken) {
+        return;
+      }
+
       _episodes = episodes;
       _selectedIndex = _resolveInitialEpisodeIndex(
         episodes,
@@ -169,7 +199,11 @@ class MediaDetailProvider extends ChangeNotifier {
         unawaited(ensurePlaybackInfoForSelectedEpisode());
       }
     } catch (_) {
+      if (requestToken != null && requestToken != _seasonsRequestToken) {
+        return;
+      }
       _episodes = const [];
+      _episodesError = '加载剧集失败，请稍后重试';
     }
   }
 

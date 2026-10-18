@@ -7,6 +7,7 @@ class LocalMediaScanResult {
     this.scanDuration = Duration.zero,
     this.totalScanned = 0,
     this.errors = const [],
+    this.failedRootPaths = const [],
   });
 
   final List<ScannedFileMetadata> newFiles;
@@ -16,6 +17,7 @@ class LocalMediaScanResult {
   final Duration scanDuration;
   final int totalScanned;
   final List<String> errors;
+  final List<String> failedRootPaths;
 
   List<ScannedFileMetadata> get newAndChanged => [...newFiles, ...changedFiles];
 }

@@ -55,6 +55,7 @@ class UserDataProvider extends ChangeNotifier {
   WatchHistoryRepository _watchHistoryRepository;
   late UpdateWatchProgressUseCase _updateWatchProgress;
   String? _activeConfigNamespace;
+  int _historyLoadGeneration = 0;
 
   final Map<int, MediaItem> _favoriteItems = {};
   final Map<String, int> _recentEpisodeIndices = {};
@@ -477,6 +478,7 @@ class UserDataProvider extends ChangeNotifier {
     int? audioStreamIndex,
     int? subtitleStreamIndex,
   }) async {
+    final repository = _watchHistoryRepository;
     _setPlaybackActive(mediaItem, active: true);
     final latest = _buildWatchHistoryItemFromMediaItem(
       mediaItem,
@@ -487,7 +489,7 @@ class UserDataProvider extends ChangeNotifier {
     _upsertWatchHistory(latest, notify: false, allowPositionRegression: true);
     notifyListeners();
     try {
-      await _watchHistoryRepository.startPlayback(
+      await repository.startPlayback(
         latest,
         playSessionId: playSessionId,
         mediaSourceId: mediaSourceId,
@@ -511,6 +513,7 @@ class UserDataProvider extends ChangeNotifier {
     int? subtitleStreamIndex,
     bool force = false, // 新增：是否强制立即同步
   }) async {
+    final repository = _watchHistoryRepository;
     final historyItem = _buildWatchHistoryItemFromMediaItem(
       mediaItem,
       position: position,
@@ -539,7 +542,7 @@ class UserDataProvider extends ChangeNotifier {
     _lastServerSyncTimes[historyItem.uniqueKey] = now; // 更新最后同步时间
 
     try {
-      await _watchHistoryRepository.updateProgress(
+      await repository.updateProgress(
         historyItem,
         playSessionId: playSessionId,
         mediaSourceId: mediaSourceId,
@@ -576,6 +579,7 @@ class UserDataProvider extends ChangeNotifier {
       mediaSourceId: mediaSourceId,
       audioStreamIndex: audioStreamIndex,
       subtitleStreamIndex: subtitleStreamIndex,
+      sourceNamespace: _activeConfigNamespace,
     ));
     while (_pendingSyncItems.length > _pendingSyncMaxItems) {
       _pendingSyncItems.removeAt(0);
@@ -584,11 +588,16 @@ class UserDataProvider extends ChangeNotifier {
 
   Future<void> _drainPendingSyncItems() async {
     if (_pendingSyncItems.isEmpty) return;
+    final repository = _watchHistoryRepository;
     final batch = List<_PendingSyncItem>.from(_pendingSyncItems);
     _pendingSyncItems.clear();
     for (final pending in batch) {
+      // 切服后旧队列条目直接丢弃，避免打到新服务器
+      if (pending.sourceNamespace != _activeConfigNamespace) {
+        continue;
+      }
       try {
-        await _watchHistoryRepository.updateProgress(
+        await repository.updateProgress(
           pending.item,
           playSessionId: pending.playSessionId,
           mediaSourceId: pending.mediaSourceId,
@@ -614,6 +623,7 @@ class UserDataProvider extends ChangeNotifier {
     int? audioStreamIndex,
     int? subtitleStreamIndex,
   }) async {
+    final repository = _watchHistoryRepository;
     final latest = _buildWatchHistoryItemFromMediaItem(
       mediaItem,
       position: position,
@@ -623,7 +633,7 @@ class UserDataProvider extends ChangeNotifier {
     _upsertWatchHistory(latest, notify: false);
     notifyListeners();
     try {
-      await _watchHistoryRepository.stopPlayback(
+      await repository.stopPlayback(
         latest,
         playSessionId: playSessionId,
         mediaSourceId: mediaSourceId,
@@ -664,6 +674,8 @@ class UserDataProvider extends ChangeNotifier {
     }
 
     // 重置状态
+    _pendingSyncItems.clear();
+    _historyLoadGeneration++;
     _historyMap.clear();
     _isLoading = false;
     _activePlaybackKeys.clear();
@@ -729,8 +741,13 @@ class UserDataProvider extends ChangeNotifier {
   }
 
   Future<void> _loadWatchHistoryForSource(WatchSourceType sourceType) async {
+    final gen = _historyLoadGeneration;
     try {
       final history = await _watchHistoryRepository.getHistoryBySource(sourceType);
+      if (gen != _historyLoadGeneration) {
+        // 迟到的历史加载结果不覆盖新服数据
+        return;
+      }
       _replaceWatchHistoryItemsForSource(sourceType, history, notify: false);
     } catch (_) {
       // 单个源加载失败不影响另一个源
@@ -1147,6 +1164,7 @@ class _PendingSyncItem {
     this.mediaSourceId,
     this.audioStreamIndex,
     this.subtitleStreamIndex,
+    this.sourceNamespace,
   });
 
   final WatchHistoryItem item;
@@ -1154,6 +1172,7 @@ class _PendingSyncItem {
   final String? mediaSourceId;
   final int? audioStreamIndex;
   final int? subtitleStreamIndex;
+  final String? sourceNamespace;
   int retries = 0;
 }
 

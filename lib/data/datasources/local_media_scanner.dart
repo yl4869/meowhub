@@ -49,6 +49,7 @@ class LocalMediaScanner {
   ) async {
     final stopwatch = Stopwatch()..start();
     final errors = <String>[];
+    final failedRootPaths = <String>[];
 
     debugPrint('[LocalMedia][Scanner] ===== Isolate 扫描开始 =====');
     debugPrint('[LocalMedia][Scanner] 根路径: $rootPaths');
@@ -57,8 +58,11 @@ class LocalMediaScanner {
     final enumerated = <_FileEntry>[];
     for (final rootPath in rootPaths) {
       final before = enumerated.length;
-      enumerated.addAll(_enumerateFiles(rootPath, rootPath, errors));
+      enumerated.addAll(_enumerateFiles(rootPath, rootPath, errors, failedRootPaths));
       debugPrint('[LocalMedia][Scanner] 枚举路径 "$rootPath": 找到 ${enumerated.length - before} 个视频文件');
+    }
+    if (failedRootPaths.isNotEmpty) {
+      debugPrint('[LocalMedia][Scanner] 枚举失败的根路径 (${failedRootPaths.length} 个): $failedRootPaths');
     }
     debugPrint('[LocalMedia][Scanner] 枚举总计: ${enumerated.length} 个视频文件');
     if (errors.isNotEmpty) {
@@ -68,7 +72,7 @@ class LocalMediaScanner {
       }
     }
 
-    final diff = _diff(enumerated, knownFiles);
+    final diff = _diff(enumerated, knownFiles, rootPaths, failedRootPaths);
     debugPrint('[LocalMedia][Scanner] Diff 结果: 新增=${diff.added.length}, 变更=${diff.changed.length}, 删除=${diff.deleted.length}');
 
     final newAndChangedFiles = <ScannedFileMetadata>[];
@@ -118,18 +122,26 @@ class LocalMediaScanner {
       scanDuration: stopwatch.elapsed,
       totalScanned: enumerated.length,
       errors: errors,
+      failedRootPaths: failedRootPaths,
     );
   }
 
   // --- Private implementation ---
 
-  static List<_FileEntry> _enumerateFiles(String rootPath, String rootForRelative, List<String> errors) {
+  static List<_FileEntry> _enumerateFiles(
+    String rootPath,
+    String rootForRelative,
+    List<String> errors, [
+    List<String>? failedRootPaths,
+  ]) {
     final entries = <_FileEntry>[];
     final dir = Directory(rootPath);
     if (!dir.existsSync()) {
       final msg = '目录不存在或无法访问: $rootPath';
       debugPrint('[LocalMedia][Scanner]   _enumerateFiles: $msg');
       errors.add(msg);
+      // 根下任何路径无法枚举时，整个根都不可信，避免把未枚举到的文件当删除。
+      failedRootPaths?.add(rootForRelative);
       return entries;
     }
 
@@ -156,19 +168,28 @@ class LocalMediaScanner {
             debugPrint('[LocalMedia][Scanner]     -> 跳过隐藏目录: $name');
             continue; // skip hidden dirs
           }
-          entries.addAll(_enumerateFiles(entity.path, rootForRelative, errors));
+          entries.addAll(
+            _enumerateFiles(entity.path, rootForRelative, errors, failedRootPaths),
+          );
         }
       }
     } catch (e) {
       final msg = '无法读取目录 "$rootPath": $e';
       debugPrint('[LocalMedia][Scanner]   _enumerateFiles: $msg');
       errors.add(msg);
+      // 子目录读取失败同样使整个根不可信：该根下的已知文件不得参与删除判定。
+      failedRootPaths?.add(rootForRelative);
     }
 
     return entries;
   }
 
-  static _ScanDiff _diff(List<_FileEntry> enumerated, Map<String, int> knownFiles) {
+  static _ScanDiff _diff(
+    List<_FileEntry> enumerated,
+    Map<String, int> knownFiles,
+    List<String> rootPaths,
+    List<String> failedRootPaths,
+  ) {
     final added = <_FileEntry>[];
     final changed = <_FileEntry>[];
     final enumeratedPaths = <String>{};
@@ -183,11 +204,30 @@ class LocalMediaScanner {
       }
     }
 
-    final deleted = knownFiles.keys
-        .where((path) => !enumeratedPaths.contains(path))
-        .toList();
+    final deleted = knownFiles.keys.where((path) {
+      // 仅当本次扫描未再次枚举到该文件时才可能删除。
+      if (enumeratedPaths.contains(path)) return false;
+      // 删除域限定：只允许删除位于本次扫描根路径前缀下的文件。
+      if (!_isUnderAny(path, rootPaths)) return false;
+      // 失败根保护：枚举失败的根路径下不删除任何文件。
+      if (_isUnderAny(path, failedRootPaths)) return false;
+      return true;
+    }).toList();
 
     return _ScanDiff(added: added, changed: changed, deleted: deleted);
+  }
+
+  /// 判断 [path] 是否等于 [roots] 中某个根，或位于其（以路径分隔符结尾的）前缀下。
+  /// [roots] 为空时返回 false（对应删除域为空）。
+  static bool _isUnderAny(String path, List<String> roots) {
+    for (final root in roots) {
+      if (path == root) return true;
+      final normalized = root.endsWith(Platform.pathSeparator)
+          ? root
+          : '$root${Platform.pathSeparator}';
+      if (path.startsWith(normalized)) return true;
+    }
+    return false;
   }
 
   static ScannedFileMetadata _extractMetadata(_FileEntry entry) {

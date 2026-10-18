@@ -143,10 +143,14 @@ class _TabletMediaDetailScreenState extends State<TabletMediaDetailScreen> {
     if (isLoading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final clampedEpisode = detailProvider.selectedIndex.clamp(
-      0,
-      episodes.length - 1,
-    );
+
+    if (detailProvider.episodesError != null) {
+      return _buildErrorState(context, detailProvider);
+    }
+
+    final clampedEpisode = episodes.isEmpty
+        ? 0
+        : detailProvider.selectedIndex.clamp(0, episodes.length - 1);
     if (clampedEpisode != _selectedEpisode) {
       _selectedEpisode = clampedEpisode;
     }
@@ -196,17 +200,16 @@ class _TabletMediaDetailScreenState extends State<TabletMediaDetailScreen> {
                         Expanded(
                           child: Builder(
                             builder: (context) {
-                              final currentPlayableItem =
-                                  episodes[clampedEpisode];
                               final hasResume =
-                                  currentPlayableItem.playbackProgress !=
-                                      null &&
-                                  currentPlayableItem
-                                          .playbackProgress!
-                                          .position >
+                                  episodes.isNotEmpty &&
+                                  (episodes[clampedEpisode]
+                                              .playbackProgress
+                                              ?.position ??
+                                          Duration.zero) >
                                       Duration.zero;
                               return FilledButton(
-                                onPressed: widget.onPlayPressed == null
+                                onPressed: widget.onPlayPressed == null ||
+                                        episodes.isEmpty
                                     ? null
                                     : () => _handlePlayPressed(clampedEpisode),
                                 style: FilledButton.styleFrom(
@@ -274,9 +277,21 @@ class _TabletMediaDetailScreenState extends State<TabletMediaDetailScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          SizedBox(
-                            height: 52,
-                            child: ListView.separated(
+                          if (episodes.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 16,
+                              ),
+                              child: Text(
+                                '本季暂无剧集',
+                                style: TextStyle(color: Colors.white54),
+                              ),
+                            )
+                          else
+                            SizedBox(
+                              height: 52,
+                              child: ListView.separated(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 18,
                               ),
@@ -352,6 +367,38 @@ class _TabletMediaDetailScreenState extends State<TabletMediaDetailScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState(
+    BuildContext context,
+    MediaDetailProvider detailProvider,
+  ) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline_rounded, size: 40),
+              const SizedBox(height: 12),
+              Text(
+                detailProvider.episodesError ?? '加载失败',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  detailProvider.loadSeasons(widget.mediaItem);
+                },
+                child: const Text('重试'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -604,6 +651,9 @@ class _TabletMediaDetailScreenState extends State<TabletMediaDetailScreen> {
       detailProvider.episodes,
       context.read<UserDataProvider>(),
     );
+    if (episodes.isEmpty) {
+      return widget.mediaItem;
+    }
     final selectedIndex = detailProvider.selectedIndex.clamp(
       0,
       episodes.length - 1,

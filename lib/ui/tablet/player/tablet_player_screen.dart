@@ -36,6 +36,7 @@ class TabletPlayerScreen extends StatefulWidget {
     this.subtitleStreamIndex,
     this.audioStreams = const [],
     this.onRetryWithTranscoding,
+    this.reopenToken = 0,
   });
 
   final double maxWidth;
@@ -60,6 +61,7 @@ class TabletPlayerScreen extends StatefulWidget {
   final int? subtitleStreamIndex;
   final List<PlaybackStream> audioStreams;
   final VoidCallback? onRetryWithTranscoding;
+  final int reopenToken;
 
   @override
   State<TabletPlayerScreen> createState() => _TabletPlayerScreenState();
@@ -370,6 +372,7 @@ class _TabletPlayerScreenState extends State<TabletPlayerScreen> {
                                           _isRetrying = false;
                                         });
                                       },
+                                      reopenToken: widget.reopenToken,
                                     ),
                                   )
                                 : _UnavailablePlayerCard(

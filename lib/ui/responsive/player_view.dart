@@ -77,6 +77,7 @@ class _PlayerViewState extends State<PlayerView> {
   bool _openSelectorPending = false;
   bool _isPreparingPlan = true;
   String? _planErrorMessage;
+  int _reopenToken = 0;
 
   bool get _hasStrictPlaybackPlan {
     final plan = _plan;
@@ -778,7 +779,7 @@ class _PlayerViewState extends State<PlayerView> {
   }
 
   Future<void> _handleRetryWithTranscoding() async {
-    // 转码重试：以当前分辨率/音轨/字幕重新获取播放计划，开放所有传输方式
+    // 转码重试：以当前分辨率/音轨/字幕重新获取播放计划，强制请求转码方案
     final userDataProvider = context.read<UserDataProvider>();
     _resumePositionOverride =
         _latestStatus?.position ?? _resumePositionOverride;
@@ -786,16 +787,19 @@ class _PlayerViewState extends State<PlayerView> {
       final nextPlan = await _fetchPlaybackPlan(
         audioIndex: _selectedAudioIndex,
         subtitleIndex: _selectedSubtitleIndex,
-        preferTranscoding: false,
+        preferTranscoding: true,
       );
       _assertStrictPlan(nextPlan);
       if (!mounted) return;
       setState(() {
         _applyResolvedPlan(nextPlan, userDataProvider: userDataProvider);
+        _reopenToken++;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        _plan = null;
+        _currentUrl = null;
         _planErrorMessage = e.toString();
       });
     }
@@ -867,6 +871,7 @@ class _PlayerViewState extends State<PlayerView> {
           audioStreamIndex: _selectedAudioIndex,
           audioStreams: _plan!.audioStreams,
           onRetryWithTranscoding: _handleRetryWithTranscoding,
+          reopenToken: _reopenToken,
         );
       },
       tabletBuilder: (context, maxWidth) {
@@ -892,6 +897,7 @@ class _PlayerViewState extends State<PlayerView> {
           mediaSourceId: _plan!.mediaSourceId,
           audioStreamIndex: _selectedAudioIndex,
           audioStreams: _plan!.audioStreams,
+          reopenToken: _reopenToken,
         );
       },
     );

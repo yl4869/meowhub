@@ -545,6 +545,22 @@ class EmbyPlaybackRepositoryImpl implements PlaybackRepository {
     final isAbs = rawUrl.startsWith('http://') || rawUrl.startsWith('https://');
     final base = isAbs ? rawUrl : '${_apiClient.serverUrl}$rawUrl';
     final uri = Uri.parse(base);
+
+    // 跨源防护：若 Emby 返回的是第三方/CDN 的绝对地址，向该主机附加
+    // api_key（访问令牌）会导致令牌泄露。相对路径视为同源；同源比较
+    // host + port（Uri.host 已统一小写；端口缺失时双方一致，直接用
+    // Uri.port 比较即可，默认端口 80/443 会被归一化）。
+    final serverUri = Uri.parse(_apiClient.serverUrl);
+    final isSameOrigin =
+        !isAbs || (uri.host == serverUri.host && uri.port == serverUri.port);
+    // 跨源时原样返回，不附加任何参数（含 PlaySessionId 等敏感值，以及
+    // UserId/MediaSourceId/AudioStreamIndex/SubtitleStreamIndex 等非凭据
+    // 参数也保守不附加）；后续可依据 Emby 的 AddApiKeyToDirectStreamUrl
+    // 协议字段确认服务端允许后，再放宽对非凭据参数的附加。
+    if (!isSameOrigin) {
+      return rawUrl;
+    }
+
     final qp = Map<String, String>.from(uri.queryParameters);
 
     if (token.isNotEmpty) qp['api_key'] = token;

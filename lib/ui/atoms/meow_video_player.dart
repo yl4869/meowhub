@@ -81,6 +81,7 @@ class MeowVideoPlayer extends StatefulWidget {
     this.audioStreamIndex,
     this.audioStreams = const [],
     this.onPlayerError,
+    this.reopenToken = 0,
   });
 
   final String url;
@@ -109,6 +110,7 @@ class MeowVideoPlayer extends StatefulWidget {
   final int? audioStreamIndex;
   final List<PlaybackStream> audioStreams;
   final ValueChanged<String>? onPlayerError;
+  final int reopenToken;
 
   @override
   State<MeowVideoPlayer> createState() => _MeowVideoPlayerState();
@@ -175,7 +177,8 @@ class _MeowVideoPlayerState extends State<MeowVideoPlayer> {
       _configureRenderer();
       return;
     }
-    if (oldWidget.url != widget.url) {
+    if (oldWidget.url != widget.url ||
+        oldWidget.reopenToken != widget.reopenToken) {
       // ignore: discarded_futures
       _reopenOnSamePlayer(url: widget.url);
       return;
