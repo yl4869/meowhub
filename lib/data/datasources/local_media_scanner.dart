@@ -274,7 +274,7 @@ class LocalMediaScanner {
       seasonNumber = nfoMetadata.seasonNumber;
       episodeNumber = nfoMetadata.episodeNumber;
       seriesTitle = nfoMetadata.showTitle;
-      debugPrint('[LocalMedia][Scanner]     类型判断: NFO 剧集 -> series, seriesTitle="${seriesTitle}"');
+      debugPrint('[LocalMedia][Scanner]     类型判断: NFO 剧集 -> series, seriesTitle="$seriesTitle"');
     } else if (parsed.seasonNum != null && parsed.episodeNum != null) {
       mediaType = 'series';
       seasonNumber = parsed.seasonNum;
@@ -285,7 +285,7 @@ class LocalMediaScanner {
       mediaType = 'series';
       seasonNumber = parsed.seasonNum ?? 1;
       episodeNumber = parsed.episodeNum;
-      debugPrint('[LocalMedia][Scanner]     类型判断: 文件名剧集模式(EP/中文/数字) -> series, S${seasonNumber}E${episodeNumber}');
+      debugPrint('[LocalMedia][Scanner]     类型判断: 文件名剧集模式(EP/中文/数字) -> series, S${seasonNumber}E$episodeNumber');
     } else if (seasonMatch != null) {
       mediaType = 'series';
       seasonNumber = int.tryParse(seasonMatch.group(1) ?? '');
@@ -362,7 +362,7 @@ class LocalMediaScanner {
 
       debugPrint('[LocalMedia][Scanner]   检测系列: seriesId=${file.seriesId}, folder=$seriesFolder');
 
-      final nfoFile = File('${seriesFolder}/tvshow.nfo');
+      final nfoFile = File('$seriesFolder/tvshow.nfo');
       NfoMetadata? nfo;
       if (nfoFile.existsSync()) {
         nfo = LocalNfoParser.tryParse(nfoFile);
@@ -585,7 +585,7 @@ class LocalMediaScanner {
       }
     }
     for (final ext in ['.jpg', '.png']) {
-      final candidate = File('${dir.path}/${basename}-poster$ext');
+      final candidate = File('${dir.path}/$basename-poster$ext');
       if (isPoster && candidate.existsSync()) {
         debugPrint('[LocalMedia][Scanner]       _findImage(poster): 找到 poster 变体 ${candidate.path.split("/").last}');
         return candidate.path;
@@ -668,7 +668,7 @@ class LocalMediaScanner {
       final titlePart = nameNoExt.substring(0, tvMatch.start).trim();
       final cleanTitle = _cleanTitle(titlePart);
 
-      debugPrint('[LocalMedia][Scanner]         -> 匹配 SxxExx: S${seasonNum}E${episodeNum}, 标题部分="$titlePart", 清理后="$cleanTitle"');
+      debugPrint('[LocalMedia][Scanner]         -> 匹配 SxxExx: S${seasonNum}E$episodeNum, 标题部分="$titlePart", 清理后="$cleanTitle"');
       return _ParsedFilename(
         title: cleanTitle.isNotEmpty ? cleanTitle : null,
         mediaType: 'series',
@@ -721,7 +721,7 @@ class LocalMediaScanner {
       final episodeNum = int.tryParse(chMatch.group(1) ?? '');
       final titlePart = nameNoExt.substring(0, chMatch.start).trim();
       final cleanTitle = _cleanTitle(titlePart);
-      debugPrint('[LocalMedia][Scanner]         -> 匹配中文集数: 第${episodeNum}集, 标题部分="$titlePart", 清理后="$cleanTitle"');
+      debugPrint('[LocalMedia][Scanner]         -> 匹配中文集数: 第$episodeNum集, 标题部分="$titlePart", 清理后="$cleanTitle"');
       return _ParsedFilename(
         title: cleanTitle.isNotEmpty ? cleanTitle : null,
         mediaType: 'series',
