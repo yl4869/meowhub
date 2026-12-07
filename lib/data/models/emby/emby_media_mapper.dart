@@ -1,5 +1,6 @@
 import '../../../domain/entities/media_item.dart';
 import '../../../domain/entities/watch_history_item.dart';
+import '../../../domain/utils/id_generator.dart';
 import 'emby_media_item_dto.dart';
 
 /// Refactor reason:
@@ -131,11 +132,5 @@ String _buildPersonImageUrl(
   return '$serverUrl/emby/Items/$personId/Images/Primary?tag=$imageTag&maxHeight=300';
 }
 
-int _stableNumericId(String value) {
-  var hash = 0x811C9DC5;
-  for (final codeUnit in value.codeUnits) {
-    hash ^= codeUnit;
-    hash = (hash * 0x01000193) & 0x7fffffff;
-  }
-  return hash;
-}
+/// 统一委托 Domain [MediaIdGenerator]，避免与 providers 层副本语义分叉。
+int _stableNumericId(String value) => MediaIdGenerator.stableHash(value);

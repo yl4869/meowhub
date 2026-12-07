@@ -103,8 +103,11 @@ class MediaFileNameParser {
       final rawNum = eMatch.group(1) ?? '';
       final episodeNum = int.tryParse(rawNum);
       if (episodeNum != null && rawNum.length < 4) {
-        final beforeE =
-            eMatch.start > 0 ? nameNoExt[eMatch.start - 1] : '';
+        // ePattern 的匹配自带前置分隔符，检查 E 紧邻的前一个字符
+        //（而非分隔符之前的字符），否则 "Word.E07" 会被误杀。
+        final eIndex =
+            eMatch.start + eMatch.group(0)!.indexOf(RegExp(r'[Ee]'));
+        final beforeE = eIndex > 0 ? nameNoExt[eIndex - 1] : '';
         if (!RegExp(r'[a-zA-Z]').hasMatch(beforeE)) {
           final titlePart = nameNoExt.substring(0, eMatch.start).trim();
           final title = cleanTitle(titlePart);
@@ -137,8 +140,10 @@ class MediaFileNameParser {
 
     if (yearMatch != null) {
       year = int.tryParse(yearMatch.group(1) ?? '');
+      // 年份模式会连同前后分隔符一起匹配，用空格替换避免标题段粘连，
+      // 否则 "Inception.2010.1080p" 清理后变成 "Inception1080p"。
       cleanTitleStr =
-          nameNoExt.replaceRange(yearMatch.start, yearMatch.end, '');
+          nameNoExt.replaceRange(yearMatch.start, yearMatch.end, ' ');
     }
 
     cleanTitleStr = cleanTitle(cleanTitleStr);
@@ -216,7 +221,11 @@ class MediaFileNameParser {
           final raw = eM.group(1) ?? '';
           final n = int.tryParse(raw);
           if (n != null && raw.length < 4) {
-            final before = eM.start > 0 ? nameNoExt[eM.start - 1] : '';
+            // ePattern 的匹配自带前置分隔符，检查 E 紧邻的前一个字符
+            //（而非分隔符之前的字符），否则 "Word.E07" 会被误杀。
+            final eIndex =
+                eM.start + eM.group(0)!.indexOf(RegExp(r'[Ee]'));
+            final before = eIndex > 0 ? nameNoExt[eIndex - 1] : '';
             if (!RegExp(r'[a-zA-Z]').hasMatch(before)) episodeNum = n;
           }
         }
