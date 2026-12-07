@@ -48,7 +48,7 @@ case "$MODE" in
          APK="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk" ;;
 esac
 
-echo "==> [1/3] 编译 APK（模式: $MODE）"
+echo "==> [1/3] 编译 APK（模式: ${MODE}）"
 "${BUILD_CMD[@]}"
 ls -lh "$APK" | awk '{print "    产物: "$NF" ("$5")"}'
 
