@@ -99,25 +99,22 @@ void main() async {
 	    ? List<String>.from(selectedConfig.localPaths)
 	    : const <String>[];
 
-  // 6. 启动应用
+  // 6. 启动应用（device_preview 3.x：DevTools 控制设备模拟，
+  //    模拟的尺寸/安全区/语言等直接流经 MediaQuery，无需包装 App）
+  DevicePreview.enable(enabled: _isDevicePreviewEnabled());
   runApp(
-    DevicePreview(
-      enabled: _isDevicePreviewEnabled(),
-      defaultDevice: Devices.ios.iPhone13,
-      availableLocales: _supportedLocales,
-      builder: (context) => MeowHubApp(
-        preferences: preferences,
-        capabilityProber: capabilityProber,
-        securityService: securityService,
-        mediaServiceManager: mediaServiceManager,
-        fileSourceStore: fileSourceStore,
-        initialServers: fileSourceBootstrap.servers,
-        initialSelectedServerId: fileSourceBootstrap.selectedServer?.id,
-        sessionExpiredNotifier: sessionExpiredNotifier,
-        localWatchHistoryDataSource: localWatchHistoryDataSource,
-        localMediaDatabase: localMediaDatabase,
-        initialLocalRootPaths: initialLocalRootPaths,
-      ),
+    MeowHubApp(
+      preferences: preferences,
+      capabilityProber: capabilityProber,
+      securityService: securityService,
+      mediaServiceManager: mediaServiceManager,
+      fileSourceStore: fileSourceStore,
+      initialServers: fileSourceBootstrap.servers,
+      initialSelectedServerId: fileSourceBootstrap.selectedServer?.id,
+      sessionExpiredNotifier: sessionExpiredNotifier,
+      localWatchHistoryDataSource: localWatchHistoryDataSource,
+      localMediaDatabase: localMediaDatabase,
+      initialLocalRootPaths: initialLocalRootPaths,
     ),
   );
 }
@@ -458,12 +455,10 @@ class _MeowHubAppState extends State<MeowHubApp> {
       child: MaterialApp.router(
         title: 'MeowHub',
         debugShowCheckedModeBanner: false,
-        locale: DevicePreview.locale(context),
         supportedLocales: _supportedLocales,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) {
-          final previewChild = DevicePreview.appBuilder(context, child);
-          return CapabilityProbeHost(child: previewChild);
+          return CapabilityProbeHost(child: child!);
         },
         theme: AppTheme.dark(),
         routerConfig: _router,

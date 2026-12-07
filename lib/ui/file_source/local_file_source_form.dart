@@ -61,7 +61,12 @@ class LocalFileSourceFormState extends State<LocalFileSourceForm> {
     }
 
     try {
-      final path = await FilePicker.platform.getDirectoryPath();
+      final uri = await FilePicker.pickDirectory();
+      final path = switch (uri) {
+        null => null,
+        final u when u.scheme == 'file' => u.toFilePath(),
+        final u => u.toString(),
+      };
       if (path != null && path.isNotEmpty && !_paths.contains(path)) {
         setState(() {
           _paths.add(path);
